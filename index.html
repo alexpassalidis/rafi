@@ -328,7 +328,9 @@ const S=JSON.parse($('askdata').textContent);for(const f of items)Object.assign(
 // search:start  Βρίσκει τα πιο σχετικά έγγραφα για μια ερώτηση. Το ελέγχει το tests/search.test.mjs.
 const STOP=new Set(norm('ο η το οι τα του τησ των τον την τη στο στη στην στον στα στουσ στισ ενασ μια ενα εναν και κι ή να θα δεν μη μην με σε για από απο ως που πως πώς τι ποιος ποια ποιο ποιοι ποιες ποιους ποιον πόσο πόσος πόση πόσοι πόσες πόσα πόσους πότε πού αν όταν είναι ειμαι εχω έχει έχουμε έχουν υπάρχει μπορώ μπορεί μπορούμε μπορούν πρέπει χρειάζεται χρειάζονται θέλω θέλει θέλουμε κάνω κάνει κάνουμε κάνουν γίνεται γίνονται γίνει ισχύει λέει μου σου μας σας τους τις αυτό αυτά εγώ εμείς ένας κάθε πριν μετά μέχρι έως πρώτα πια λίγο πολύ άλλο άλλη όλα όλες κάποιος κάποιο κάτι ενός μιας μάθω μάθουμε ξέρω ξέρεις ξέρουμε βρω βρούμε ψάχνω ψάχνουμε ρωτήσω σχετικά σχετικό λοιπόν γεια καλημέρα παίρνω παίρνει παίρνουμε παίρνουν βάζω βάζει βάλω παρακαλώ βρες δείξε πες φεκ εγκύκλιος εγκύκλιο σχολείο σχολεία σχολείου').split(' '));
 const ENDS=['ματοσ','ματων','ματα','ουμε','ουσ','εισ','εων','ουν','ειτε','ετε','μα','ων','οσ','ου','οι','εσ','ασ','ησ','ισ','εω','ει','α','η','ο','ε','ι','υ','ω'];
-const stem=w=>{if(/\d/.test(w))return w;const e=ENDS.find(e=>w.endsWith(e)&&w.length-e.length>=3);const s=e?w.slice(0,-e.length):w;return s.length>4&&s.endsWith('ι')?s.slice(0,-1):s}; // παιδί, παιδιά, παιδιού
+// αποβάλλω, αποβληθεί, αποβολή: ίδια λέξη. Το ίδιο και τα υποβάλλω, επιβάλλω, καταβάλλω, προβάλλω.
+const THROW=/^(απο|υπο|επι|κατα|προ)β(?:αλλ?|ληθ|λημεν)[α-ω]*$/;
+const stem=w=>{if(/\d/.test(w))return w;const e=ENDS.find(e=>w.endsWith(e)&&w.length-e.length>=3);const s=(e?w.slice(0,-e.length):w).replace(THROW,'$1βολ');return s.length>4&&s.endsWith('ι')?s.slice(0,-1):s}; // παιδί, παιδιά, παιδιού
 const stems=s=>[...new Set(norm(s).split(/[^a-zα-ω0-9]+/).filter(w=>w.length>1&&!STOP.has(w)).map(stem))];
 // Ίδια λέξη, ή λέξη της ίδιας οικογένειας (αξιολογώ, αξιολόγηση)
 const same=(a,b)=>a===b?1:Math.min(a.length,b.length)>=5&&(a.startsWith(b)||b.startsWith(a))?.7:0;
@@ -338,9 +340,14 @@ const says=f=>[...f.ask||[],...(f.qa||[]).flatMap(x=>x.q)];
 const indexed=docs=>docs.map(f=>({f,hi:stems([f.title,...f.ask||[],...f.words||[]].join(' ')),lo:stems([f.act,f.sum,...f.pts,...(f.qa||[]).flatMap(x=>[...x.q,x.a])].join(' ')),
  asks:says(f).map(stems),nums:[f.no,f.act].flatMap(s=>s.match(/\d{3,6}/g)||[]).slice(0,f.no.includes('΄')?1:9)}));
 const weigh=(ix,q)=>q.map(w=>Math.log(1+ix.length/(.5+ix.filter(d=>best(w,d.hi)||best(w,d.lo)).length)));
-// Τα σημεία του εγγράφου που ταιριάζουν με την ερώτηση, έως 2
+// Τα σημεία του εγγράφου που ταιριάζουν με την ερώτηση, έως 2. Στο «πότε» και «μέχρι πότε» προηγούνται όσα γράφουν ημερομηνία.
+const WHEN=/(^|[^α-ω])(ποτε|μεχρι|προθεσμι[α-ω]*)(?![α-ω])/,DATED=/ιανουαρι|φεβρουαρι|μαρτι|απριλι|μαιο|ιουνι|ιουλι|αυγουστ|σεπτεμβρι|οκτωβρι|νοεμβρι|δεκεμβρι|(^|[^\d/])\d{1,2}\/\d{1,2}(?![\d/])/;
 const matching=(ix,f,text)=>{const q=stems(text),idf=weigh(ix,q),all=idf.reduce((a,b)=>a+b,0);
- return f.pts.map(p=>{const s=stems(p);return{p,s:q.reduce((n,x,i)=>n+idf[i]*best(x,s),0)/all}}).filter(x=>x.s>=.3).sort((a,b)=>b.s-a.s).filter((x,i,r)=>x.s>=r[0].s*.8).slice(0,2).map(x=>x.p)};
+ const fit=s=>q.reduce((n,x,i)=>n+idf[i]*best(x,s),0)/all,pts=f.pts.map(p=>({p,s:fit(stems(p))}));
+ if(WHEN.test(norm(text))){const d=pts.filter(x=>DATED.test(norm(x.p))),own=d.filter(x=>x.s>=.3);
+  if(own.length)return own.sort((a,b)=>b.s-a.s).slice(0,2).map(x=>x.p);
+  if(d.length&&d.length<3&&fit(stems(f.title))>=.6)return d.map(x=>x.p)} // όλο το έγγραφο μιλά γι' αυτό που ρωτάς
+ return pts.filter(x=>x.s>=.3).sort((a,b)=>b.s-a.s).filter((x,i,r)=>x.s>=r[0].s*.8).slice(0,2).map(x=>x.p)};
 // Οι έτοιμες απαντήσεις του εγγράφου. sure: η μία που ταιριάζει καθαρά. Αλλιώς maybe: έως 4 κοντινές ερωτήσεις για να διαλέξει ο χρήστης.
 const KIND=[/^ποσ/,/^ποτε$|^μεχρι$/,/^ποι/,/^πωσ$/,/^που$/];
 const kinds=s=>{const w=norm(s).split(/[^α-ω]+/);return KIND.map(k=>w.some(x=>k.test(x)))};
@@ -362,9 +369,10 @@ const rank=(ix,text)=>{
  const q=stems(text);if(!q.length)return[];
  const idf=weigh(ix,q),all=idf.reduce((a,b)=>a+b);
  const part=(set,w=1)=>q.reduce((s,x,i)=>s+idf[i]*best(x,set)*w,0)/all;
- const r=ix.map(d=>({f:d.f,s:q.reduce((s,x,i)=>s+idf[i]*Math.max(best(x,d.hi),best(x,d.lo)/3),0)/all+Math.max(0,...d.asks.map(a=>part(a)))/2+(answer(d.f,text).sure?.5:0)})).sort((a,b)=>b.s-a.s);
+ // Σε ερώτηση με 1-2 λέξεις, αν λείπει από το έγγραφο η πιο σημαντική, δεν είναι σχετικό («τι καιρό θα κάνει αύριο»)
+ const r=ix.filter(d=>q.length>2||q.reduce((s,x,i)=>s+idf[i]*Math.max(best(x,d.hi),best(x,d.lo)),0)/all>=HALF).map(d=>({f:d.f,s:q.reduce((s,x,i)=>s+idf[i]*Math.max(best(x,d.hi),best(x,d.lo)/3),0)/all+Math.max(0,...d.asks.map(a=>part(a)))/2+(answer(d.f,text).sure?.5:0)})).sort((a,b)=>b.s-a.s);
  return r.filter(x=>x.s>=MIN&&x.s>=r[0].s*.4).slice(0,3).map(x=>x.f)};
-const MIN=.3;
+const MIN=.3,HALF=.45;
 // search:end
 let ix=indexed(items);
 const ansBox=({sure:x,maybe:m})=>x?`<div class="top2"><b>${show(x.q[0])}</b><p>${show(x.a)}</p><p class="meta">${show(x.art)}. Επιβεβαίωσέ το στο ΦΕΚ.</p></div>`:
