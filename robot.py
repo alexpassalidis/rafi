@@ -51,7 +51,7 @@ SCHEMA = {"type": "object", "properties": {
 PROMPT = ("Η σελίδα αφορά ίσως ένα επίσημο έγγραφο για την ελληνική εκπαίδευση. Απάντησε μόνο από το κείμενο, χωρίς να συμπληρώνεις τίποτα. "
     "kind: fek για νόμο ή απόφαση σε ΦΕΚ, circular για εγκύκλιο ή έγγραφο οδηγιών Υπουργείου προς τα σχολεία για οποιοδήποτε θέμα, other για ειδήσεις, απόψεις, αντιδράσεις, ανακοινώσεις εκδηλώσεων και πίνακες ονομάτων. "
     "gymnasium=true αν αφορά έστω και εν μέρει Γυμνάσια: μία τάξη, μαθητές, εκπαιδευτικούς ή τη διεύθυνση του σχολείου. Ισχύει και όταν απευθύνεται γενικά στη Δευτεροβάθμια ή σε όλα τα σχολεία, και όταν αφορά μαζί και άλλους τύπους σχολείων. "
-    "gymnasium=false αν αφορά μόνο άλλες βαθμίδες, υπηρεσίες ή Διευθύνσεις Εκπαίδευσης. "
+    "gymnasium=false αν αφορά μόνο άλλες βαθμίδες, μόνο ΕΠΑΛ ή Λύκεια, ή αν όσα ζητά τα κάνουν μόνο υπηρεσίες, Δήμοι ή Διευθύνσεις Εκπαίδευσης και όχι ο διευθυντής του σχολείου. "
     "until: YYYY-MM-DD, η τελευταία ημερομηνία μετά την οποία το έγγραφο δεν χρειάζεται πια σε κανέναν. Κενό αν ισχύει όλη τη χρονιά ή αν δεν γράφεται. "
     "date: ημερομηνία ΤΟΥ ΕΓΓΡΑΦΟΥ ως YYYY-MM-DD (για ΦΕΚ, η ημερομηνία του ΦΕΚ). "
     "protocol: ο αριθμός πρωτοκόλλου ή απόφασης ΑΥΤΟΥ του εγγράφου. Ποτέ ο αριθμός άλλου εγγράφου που απλώς αναφέρεται. Αν δεν γράφεται, κενό. "
@@ -247,6 +247,27 @@ def for_gymnasium(text):
     return None
 
 
+# Πώς φαίνεται ότι μια εγκύκλιος πηγαίνει σε όλα τα σχολεία (χωρίς κενά, γιατί στα PDF οι λέξεις σπάνε)
+TO_SCHOOLS = re.compile(r"σχολικεσμοναδεσ(τησ|π\.?ε|δ\.?ε|[πδ]/θμ|πρωτοβ|δευτεροβαθμιασ(?!επαγγ)|γενικησ|ολησ|αρμοδιοτητασ)"
+    r"|(προσ:?|τουσ|στουσ)(κ\.κ\.)?(δ/ντ|διευθυντ)[^.;]{0,25}(σχολικων|σχολειων)|(ολατα|ολεστισ)(σχολεια|σχολικεσμοναδεσ)"
+    r"|(ενημερω[σθ]|κοινοποι[ηθ]|διαβιβα[σ])[^.;]{0,80}(σχολικεσμοναδεσ|σχολεια|σχολικωνμοναδων|εκπαιδευτικουσ)")
+OFFICES = re.compile(r"(περιφερειακεσ|[πδ]/θμιασ|βαθμιασ)?(διευθυνσεισ|δ/νσεισ)(π/θμ|δ/θμ|π\.?ε|δ\.?ε|πρωτοβ|δευτεροβ|εκπ)")
+
+
+def not_for_schools(text):
+    """Γιατί μια εγκύκλιος που δεν γράφει πουθενά «Γυμνάσιο» δεν αφορά διευθυντή Γυμνασίου. "" αν μπορεί να τον αφορά, None αν δεν είναι σίγουρο."""
+    t = tight(text)
+    if re.search(r"γυμνασι(?!αρχ)", t) or TO_SCHOOLS.search(t):
+        return ""
+    at = t.find("θεμα")
+    subject = re.split(r"σχετ[.:]|κατοπιν|σεσυνεχεια|σασενημερ", t[at + 4:at + 260])[0] if at >= 0 else ""
+    if re.search(r"επαγγελματικησεκπ|επα\.?λ|λυκει|γε\.λ|νηπιαγωγ|δημοτικ(α|ων)σχολ", subject):
+        return "αφορά μόνο ΕΠΑΛ, Λύκεια ή άλλα σχολεία, όχι Γυμνάσια"
+    if OFFICES.search(t):
+        return None if re.search(r"σχολικεσμοναδεσ|σχολεια", t) else "απευθύνεται στις Διευθύνσεις Εκπαίδευσης, όχι στα σχολεία"
+    return ""
+
+
 def private_only(text):
     """True όταν το θέμα της εγκυκλίου είναι μόνο ιδιωτικά σχολεία ή τμήματα International Baccalaureate."""
     p = plain(text)
@@ -313,6 +334,12 @@ def process(url, have, feks):
     if not doc and broken:
         raise RuntimeError("δεν άνοιξε το PDF του εγγράφου")
     gym = for_gymnasium(text) if text else None
+    if doc and doc["kind"] == "circular" and text:
+        why = not_for_schools(text)
+        if why:  # κρίνεται πριν διαβαστεί το έγγραφο από το Firecrawl, άρα δεν ξοδεύει credits
+            return None, why
+        if why is None:
+            gym = None
     if doc and doc["date"] and doc["date"] < OLDEST:
         return None, f"παλιό, {doc['date'].isoformat()}"
     if not doc and scans:  # σαρωμένο έγγραφο, χωρίς κείμενο: το διαβάζει μόνο το Firecrawl
@@ -323,7 +350,7 @@ def process(url, have, feks):
         y, cut = read_pdf(source)
         if not doc and not (y.get("kind") == "circular" and y.get("protocol") and date_of(y)):
             return None, "το PDF είναι σαρωμένο και δεν διαβάζεται σίγουρα"
-        x = {**x, **{k: y[k] for k in ("title", "summary", "points", "related_feks", "categories", "ask", "words") if y.get(k)}, "gymnasium": y.get("gymnasium") or x.get("gymnasium"), "until": y.get("until")}
+        x = {**x, **{k: y[k] for k in ("title", "summary", "points", "related_feks", "categories", "ask", "words") if y.get(k)}, "gymnasium": y["gymnasium"] if isinstance(y.get("gymnasium"), bool) else x.get("gymnasium"), "until": y.get("until")}
         doc = doc or {"kind": "circular", "no": "Εγκύκλιος", "act": "", "date": None}
         act = doc["act"] or clean(y.get("protocol"), 60)
     else:
