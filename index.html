@@ -429,19 +429,30 @@ const WHY={'not-allowed':'Δεν δόθηκε άδεια για το μικρό�
  'audio-capture':'Δεν βρέθηκε μικρόφωνο σε αυτή τη συσκευή. Σύνδεσε ένα ή γράψε την ερώτησή σου.','network':'Η αναγνώριση φωνής δεν απάντησε. Έλεγξε τη σύνδεση ή γράψε την ερώτησή σου.',
  'language-not-supported':'Αυτός ο browser δεν καταλαβαίνει ελληνικά με φωνή. Γράψε την ερώτησή σου.','no-speech':'Δεν άκουσα κάτι. Έλεγξε ότι το μικρόφωνο είναι συνδεδεμένο ή γράψε την ερώτησή σου.'};
 let rec=null;
-const cancel=()=>{if(rec){rec.off=true;rec.abort()}};
+const cancel=()=>{if(rec){rec.off=true;rec.sr.abort()}};
+// Ο browser κλείνει το μικρόφωνο με την πρώτη παύση. Εδώ ξανανοίγει μόνο του: περιμένει έως 10″ να αρχίσεις και 2″ αφού σταματήσεις.
+const FIRST=10000,PAUSE=2000,LONGEST=40000;
 const listen=()=>{
- if(rec){rec.stop();return}
+ if(rec){rec.end=true;rec.sr.stop();return} // δεύτερο πάτημα: τελείωσα
  if(synth)synth.cancel();
- let heard='',all=[],why='',live=null,open=false;const me=rec=new SR();me.lang='el-GR';me.interimResults=true;me.maxAlternatives=5;
- const done=()=>{rec=null;$('cmic').setAttribute('aria-pressed',false)};
- me.onresult=e=>{all=[0,1,2,3,4].map(i=>[...e.results].map(x=>(x[i]||x[0]).transcript).join(' ').trim());heard=all[0];if(!heard)return;live=live||bubble('',true);live.classList.add('live');live.textContent=heard;live.scrollIntoView({block:'end'})};
- me.onaudiostart=()=>{open=true};me.onerror=e=>{why=e.error};
- me.onend=()=>{if(rec===me)done();if(me.off){if(live)live.remove();return}
-  if(!heard){status(WHY[why||(open?'no-speech':'audio-capture')]||`Το μικρόφωνο δεν δούλεψε (${why}). Γράψε την ερώτησή σου.`);return}
-  heard=clearest(all);live.textContent=heard;live.classList.remove('live');status('');const r=reply(heard);if(clear())speak(r[0]?told(r[0],answer(r[0],heard).sure)||name(r[0]):'Δεν βρήκα κάτι σχετικό.')};
- $('cmic').setAttribute('aria-pressed',true);status('Σε ακούω…');
- try{me.start()}catch{done();status(WHY['service-not-allowed'])}
+ const me=rec={},born=Date.now();let parts=[],now=[],why='',live=null,open=false,timer=0;
+ const join=()=>[0,1,2,3,4].map(i=>[...parts,now].filter(p=>p.length).map(p=>p[i]||p[0]).join(' '));
+ const wait=ms=>{clearTimeout(timer);timer=setTimeout(()=>{me.end=true;me.sr.abort()},ms)};
+ const finish=()=>{clearTimeout(timer);if(rec===me){rec=null;$('cmic').setAttribute('aria-pressed',false)}
+  if(me.off){if(live)live.remove();return}
+  const all=join();
+  if(!all[0]){status(WHY[why||(open?'no-speech':'audio-capture')]||`Το μικρόφωνο δεν δούλεψε (${why}). Γράψε την ερώτησή σου.`);return}
+  const heard=clearest(all);live.textContent=heard;live.classList.remove('live');status('');const r=reply(heard);if(clear())speak(r[0]?told(r[0],answer(r[0],heard).sure)||name(r[0]):'Δεν βρήκα κάτι σχετικό.')};
+ const start=()=>{const sr=me.sr=new SR();sr.lang='el-GR';sr.interimResults=true;sr.maxAlternatives=5;let fatal=false;
+  sr.onresult=e=>{if(me.off)return;const a=[0,1,2,3,4].map(i=>[...e.results].map(x=>(x[i]||x[0]).transcript).join(' ').trim());if(!a[0])return;
+   now=a;clearTimeout(timer);live=live||bubble('',true);live.classList.add('live');live.textContent=join()[0];live.scrollIntoView({block:'end'})};
+  sr.onaudiostart=()=>{open=true};sr.onerror=e=>{if(e.error!='aborted')why=e.error;fatal=!['no-speech','aborted'].includes(e.error)};
+  sr.onend=()=>{if(me.sr!==sr)return;const spoke=now.length>0;if(spoke){parts.push(now);now=[];wait(PAUSE)}
+   if(me.off||me.end||fatal||Date.now()-born>LONGEST){finish();return}
+   setTimeout(()=>{if(me.off||me.end){finish();return}try{start()}catch{finish()}},spoke?0:250)};
+  sr.start()};
+ $('cmic').setAttribute('aria-pressed',true);status('Σε ακούω… Πες όλη την ερώτηση.');wait(FIRST);
+ try{start()}catch{clearTimeout(timer);rec=null;$('cmic').setAttribute('aria-pressed',false);status(WHY['service-not-allowed'])}
 };
 if(SR){$('cmic').hidden=$('micn').hidden=false;$('cmic').onclick=listen}
 // Αναπηδά σε κάθε επίσκεψη, μέχρι να το ανοίξεις
