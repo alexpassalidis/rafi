@@ -90,6 +90,8 @@ body:has(#chat[open]){overflow:hidden}
 #tro{width:min(560px,calc(100% - 28px));max-height:min(88dvh,820px);overflow-y:auto;overscroll-behavior:contain;border:0;border-radius:22px;padding:22px 26px 20px;background:#fff;color:var(--ink)}#tro::backdrop{background:#3b2d4799}
 #tro .thead{display:flex;justify-content:space-between;align-items:center;gap:12px}#tro h2{font-size:24px}#tro h3{font-size:17px;font-weight:700;margin-top:16px}#tro p{margin-top:10px}#tro ul{margin:4px 0 0;padding-left:20px}#tro li{margin:4px 0}
 #trx{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#fdeee8;color:inherit;cursor:pointer;display:grid;place-items:center}#trx svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.tmail{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;width:100%;margin-top:16px;padding:14px 16px;border:0;border-radius:14px;background:color-mix(in srgb,var(--met) 28%,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer}.tmail b{width:100%}.tmail span{flex:1 1 200px;overflow-wrap:anywhere}.tmail i{font-style:normal;font-weight:600;color:var(--link);text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+#toast{position:fixed;inset:auto auto max(28px,env(safe-area-inset-bottom,0px)) 50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);margin:0;padding:14px 22px;border:0;border-radius:18px;background:var(--ink);color:#fff;font-weight:600;text-align:center;overflow-wrap:anywhere}#toast small{display:block;font-size:14.5px;font-weight:400}
 .tgo{display:grid;gap:2px}.tgo a{padding:8px 0;font-weight:600;overflow-wrap:anywhere}
 .trob{display:block;margin-top:12px;padding:11px 18px;border:0;border-radius:22px;background:var(--met);color:var(--ink);font:inherit;font-weight:600;text-align:left;cursor:pointer}
 .stat{margin-top:8px;color:var(--soft);display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;min-height:44px}
@@ -240,6 +242,7 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}aside a.big{padd
   <p class="meta" id="micn" hidden>Με το μικρόφωνο, ο browser μπορεί να στείλει τη φωνή σου στην εταιρεία του (π.χ. Google ή Apple). Η σελίδα δεν κρατά τίποτα. Μη λες ονόματα μαθητών.</p>
  </div>
 </dialog>
+<div id="toast" popover="manual" role="status"></div>
 <dialog id="tro" aria-labelledby="trot">
  <div class="thead"><h2 id="trot">Τα χαρτιά για την Τροχαία</h2><button id="trx" type="button" aria-label="Κλείσιμο"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
  <p>Τα στέλνει σε σένα η εταιρεία του λεωφορείου, σε PDF ή φωτογραφία. Εσύ τα προωθείς με email στην Τροχαία.</p>
@@ -249,7 +252,8 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}aside a.big{padd
  <ul><li>Άδεια οδήγησης</li><li>Πιστοποιητικό επαγγελματικής ικανότητας</li></ul>
  <h3>Πώς τα στέλνεις</h3>
  <ul><li>Με email, τουλάχιστον 3 εργάσιμες πριν την εκδρομή, με κοινοποίηση στην εταιρεία.</li><li>Μονοήμερη έως 35 χλμ.: ο έλεγχος γίνεται ηλεκτρονικά και η Τροχαία σου απαντά.</li><li>Πάνω από 35 χλμ. ή πολυήμερη: γίνεται και επιτόπιος έλεγχος πριν φύγει το λεωφορείο.</li></ul>
- <p class="tgo"><a id="trm"></a><a id="tre" target="_blank" rel="noopener">Η εγκύκλιος με τις οδηγίες</a></p>
+ <button type="button" class="tmail" data-copy><b>Email Τροχαίας Θεσσαλονίκης</b><span id="tra"></span><i>Αντιγραφή</i></button>
+ <p class="tgo"><a id="tre" target="_blank" rel="noopener">Σχετική εγκύκλιος</a></p>
  <p class="meta">Άρθρο 25 παρ. 3 του ΦΕΚ Β’ 5237/2026 και εγκύκλιος Φ1/19577/ΓΔ4. Επιβεβαίωσέ το στο ΦΕΚ.</p>
 </dialog>
 <script>
@@ -284,7 +288,7 @@ const isNew=f=>(Date.now()-day(f.date))/864e5<30?'<span class="new">Νέο</span
 const note=f=>f.auto?`<p class="meta">Αυτόματη περίληψη, δεν έχει ελεγχθεί ακόμη.${f.cut?` Βγήκε από τις πρώτες ${+f.cut[0]} σελίδες του εγγράφου, που έχει συνολικά ${+f.cut[1]}.`:''}</p>`:'';
 // Στα σημεία για το λεωφορείο πατιούνται τα έγγραφα και το email της Τροχαίας
 const TROM='ypodtrox.thess@astynomia.gr'; // Υποδιεύθυνση Τροχαίας Θεσσαλονίκης
-const isBus=p=>p.startsWith('Λεωφορείο'),rich=p=>isBus(p)?show(p).replace('τα έγγραφα οχήματος και οδηγού','<a href="#tro" data-tro>$&</a>').replace('email στην Τροχαία',`<a href="mailto:${TROM}">$&</a>`):show(p);
+const isBus=p=>p.startsWith('Λεωφορείο'),rich=p=>isBus(p)?show(p).replace('τα έγγραφα οχήματος και οδηγού','<a href="#tro" data-tro>$&</a>').replace('email στην Τροχαία','<a href="#tro" role="button" data-copy>$&</a>'):show(p);
 const bus=f=>/^Απόφαση 109113|^Φ1\/19577/.test(f.act),busBtn=f=>bus(f)?'<button type="button" class="trob" data-tro>Τα χαρτιά για την Τροχαία</button>':'';
 const pts=f=>`<ul>${f.pts.map(p=>`<li${isBus(p)?' style="font-weight:700"':''}>${rich(p)}</li>`).join('')}</ul>`;
 const link=f=>`<a class="open" href="${safe(f.url)}" target="_blank" rel="noopener">${esc(f.label||(fek(f)?'Άνοιγμα από το Εθνικό Τυπογραφείο':'Άνοιγμα της εγκυκλίου'))}</a>`;
@@ -345,8 +349,13 @@ $('f').onsubmit=async e=>{e.preventDefault();if(!SIGNUP)return;$('sb').disabled=
  $('sb').disabled=false};
 draw();
 // ---- Τα χαρτιά για την Τροχαία ----
-$('trm').href='mailto:'+TROM;$('trm').innerHTML=`Τροχαία Θεσσαλονίκης<br>${TROM}`;{const e=items.find(f=>f.act.startsWith('Φ1/19577'));if(e)$('tre').href=e.url;else $('tre').hidden=true}
-document.addEventListener('click',e=>{if(e.target.closest('[data-tro]')){e.preventDefault();$('tro').showModal();$('tro').scrollTop=0}});
+$('tra').textContent=TROM;{const e=items.find(f=>f.act.startsWith('Φ1/19577'));if(e)$('tre').href=e.url;else $('tre').hidden=true}
+document.addEventListener('click',e=>{if(!e.target.closest('[data-tro]'))return;e.preventDefault();$('tro').showModal();$('tro').scrollTop=0});
+// Το email της Τροχαίας μόνο αντιγράφεται: δεν ανοίγει κανένα πρόγραμμα, γιατί ο καθένας χρησιμοποιεί άλλο
+let gone=0;const toast=(a,b)=>{const t=$('toast');t.innerHTML=`${a}<small>${b}</small>`;clearTimeout(gone);try{t.hidePopover()}catch{}try{t.showPopover()}catch{}gone=setTimeout(()=>{try{t.hidePopover()}catch{}},4000)};
+const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{}
+ const i=document.createElement('textarea');i.value=t;i.style.cssText='position:fixed;opacity:0';($('tro').open?$('tro'):$('chat').open?$('chat'):document.body).append(i);i.select();let ok=false;try{ok=document.execCommand('copy')}catch{}i.remove();return ok};
+document.addEventListener('click',async e=>{if(!e.target.closest('[data-copy]'))return;e.preventDefault();toast(await copy(TROM)?'Αντιγράφηκε το email της Τροχαίας':'Το email της Τροχαίας',TROM)});
 $('trx').onclick=()=>$('tro').close();$('tro').onclick=e=>{if(e.target===$('tro')){const b=$('tro').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('tro').close()}};
 // ---- Ρώτησέ με ----
 try{
