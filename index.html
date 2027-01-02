@@ -355,7 +355,7 @@ $('list').onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;const i
  if(!$(id)){cat='';$('q').value='';draw()}
  $(id).scrollIntoView();$(id).focus({preventScroll:true})};
 $('all').onclick=()=>{cat='';$('q').value='';draw();$('q').focus()};
-if(!SIGNUP){$('em').disabled=$('sb').disabled=true;$('fo').textContent='Οι εγγραφές ανοίγουν σύντομα.'}
+if(!SIGNUP)$('em').disabled=$('sb').disabled=true;
 $('f').onsubmit=async e=>{e.preventDefault();if(!SIGNUP)return;$('sb').disabled=true;
  try{await fetch(SIGNUP,{method:'POST',mode:'no-cors',body:new URLSearchParams({email:$('em').value})});$('fo').textContent='Η αίτησή σου στάλθηκε.';e.target.reset()}
  catch{$('fo').textContent='Δεν στάλθηκε. Έλεγξε τη σύνδεση και δοκίμασε ξανά.'}
