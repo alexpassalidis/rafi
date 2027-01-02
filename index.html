@@ -24,7 +24,14 @@ h2{font-size:28px;font-weight:750;line-height:1.15;letter-spacing:-.01em}
 
 header{overflow-x:clip;background:linear-gradient(#fde9e0,var(--wall));margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 36px)}
 header .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px;align-items:end}
-header p.ed{margin-top:10px;font-size:15px;line-height:1.4;font-weight:700}
+header p.ed{margin-top:10px;font-size:15px;line-height:1.4;font-weight:700}header p.ed{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}header p.ed2{margin:6px 0 0 -1px;font-size:15px;line-height:1.4}
+.beta{padding:2px 11px 3px;border-radius:13px;background:var(--pro);color:var(--ink);text-decoration:none;font-size:14px;line-height:1.45;white-space:nowrap}.beta:hover{text-decoration:underline}
+.fb{background:#fdeee8;padding-block:52px}.fb .in{display:grid;grid-template-columns:1fr 1fr;gap:28px 56px;align-items:center}.fb p{margin-top:10px;max-width:46ch}
+.fbm{display:flex;flex-wrap:wrap;gap:10px}.fbm b{width:100%;font-weight:600}.fbm output{width:100%;min-height:1.5em;font-size:15px}
+#fbe{flex:999 1 236px;min-width:0;height:50px;line-height:47px;border-radius:25px;border:1.5px solid #dfae9c;padding:0 20px;background:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:all}
+#fbc{flex:1 0 136px;height:50px;padding:0 20px;border:0;border-radius:25px;background:var(--ink);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+@media(max-width:680px){.fb .in{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:681px){#sb{min-width:136px}}
 h1{margin-left:-.052em;font-size:clamp(36px,5.2vw,58px);line-height:1.04;font-weight:750;letter-spacing:-.025em;text-wrap:balance}
 .say{padding-bottom:88px}
 .say p{text-indent:.07em;margin-top:16px;max-width:33ch;font-size:18px;line-height:1.5}
@@ -155,7 +162,8 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}aside a.big{padd
   <div class="say">
    <h1>Το ράφι της διεύθυνσης</h1>
    <p>Όλα τα ΦΕΚ και οι εγκύκλιοι σχετικά με την εκπαίδευση, μαζεμένα σε ένα σημείο.</p>
-   <p class="ed">Έκδοση για Γυμνάσια</p>
+   <p class="ed">Έκδοση για Γυμνάσια <a class="beta" href="#feedback">beta version</a></p>
+   <p class="ed2">Δοκιμαστική έκδοση, μπορεί να έχει λάθη.</p>
    <div class="go"><a href="#links">Χρήσιμοι σύνδεσμοι</a><a href="#news">Εβδομαδιαίο email</a></div>
   </div>
   <div class="pick">
@@ -182,6 +190,10 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}aside a.big{padd
  <form id="f"><label for="em">Το email σου</label><input id="em" type="email" required autocomplete="email" placeholder="onoma@sch.gr"><button id="sb">Εγγραφή</button><output id="fo"></output></form>
 </div></section>
 
+<section class="band fb" id="feedback" aria-labelledby="fbt"><div class="in">
+ <div><h2 id="fbt">Βρήκες λάθος;</h2><p>Η σελίδα είναι ακόμα δοκιμαστική. Αν δεις κάτι λάθος, αν λείπει κάποιο έγγραφο ή αν έχεις μια ιδέα, στείλε μου ένα email.</p></div>
+ <div class="fbm"><b>Το email μου</b><span id="fbe"></span><button type="button" id="fbc">Αντιγραφή</button><output id="fbo"></output></div>
+</div></section>
 <footer><div class="in"><p>Οι περιλήψεις είναι βοηθητικές· ισχύει πάντα το κείμενο του ΦΕΚ ή της εγκυκλίου. Η σελίδα είναι ανεξάρτητη πρωτοβουλία εκπαιδευτικού και όχι επίσημη σελίδα του Υπουργείου. Τελευταίος έλεγχος: <span id="upd"></span>.</p><p class="by">Δημιουργία: Αλέξανδρος Πασσαλίδης, ΠΕ79.01<br>Υποδιευθυντής 3ου Γυμνασίου Πολίχνης</p></div></footer>
 
 <!-- ΔΕΔΟΜΕΝΑ: αυτό το κομμάτι το ενημερώνει μόνο του το robot.py -->
@@ -355,6 +367,8 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-tro]'))return;
 let gone=0;const toast=(a,b)=>{const t=$('toast');t.innerHTML=`${a}<small>${b}</small>`;clearTimeout(gone);try{t.hidePopover()}catch{}try{t.showPopover()}catch{}gone=setTimeout(()=>{try{t.hidePopover()}catch{}},4000)};
 const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{}
  const i=document.createElement('textarea');i.value=t;i.style.cssText='position:fixed;opacity:0';($('tro').open?$('tro'):$('chat').open?$('chat'):document.body).append(i);i.select();let ok=false;try{ok=document.execCommand('copy')}catch{}i.remove();return ok};
+const MINE=['alexpassalidis','gmail.com'].join('@');$('fbe').textContent=MINE;
+$('fbc').onclick=async()=>{if(await copy(MINE))$('fbo').textContent='Αντιγράφηκε. Επικόλλησέ το στο email σου.';else{getSelection().selectAllChildren($('fbe'));$('fbo').textContent='Αντίγραψε τη διεύθυνση που είναι επιλεγμένη.'}};
 document.addEventListener('click',async e=>{if(!e.target.closest('[data-copy]'))return;e.preventDefault();toast(await copy(TROM)?'Αντιγράφηκε το email της Τροχαίας':'Το email της Τροχαίας',TROM)});
 $('trx').onclick=()=>$('tro').close();$('tro').onclick=e=>{if(e.target===$('tro')){const b=$('tro').getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)$('tro').close()}};
 // ---- Ρώτησέ με ----
